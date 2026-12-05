@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IDA Dental OPD Case History &amp; Interactive Odontogram</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    /* Tooth surface hover effect */
+    .surface-seg {
+      transition: fill 0.12s ease, opacity 0.12s ease;
+      cursor: pointer;
+    }
+    .surface-seg:hover {
+      opacity: 0.8;
+    }
+    /* Strict single-row horizontal dental arch layout */
+    .dental-arch-row {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 0.35rem;
+      width: 100%;
+    }
+    .dental-tooth-col {
+      flex: 1 0 52px;
+      min-width: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    /* A4 PDF sheet styling */
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      color: #0f172a;
+      margin: 0 auto;
+      padding: 12mm 14mm;
+      box-sizing: border-box;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #pdfPrintableArea, #pdfPrintableArea * {
+        visibility: visible;
+      }
+      #pdfPrintableArea {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 210mm;
+        margin: 0;
+        padding: 10mm 12mm;
+        background: #ffffff !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+  <!-- Top Sticky Navigation & Quick Actions -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+          IDA
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              Dental OPD Case History &amp; Odontogram
+            </h1>
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+              IDA Standard Format
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Interactive FDI tooth charting, clinical checklists, local records &amp; patient-ready A4 PDF export
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          id="btnOpenSavedModal"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-sm transition cursor-pointer"
+        >
+          <span>Saved Patients</span>
+          <span id="savedCountBadge" class="px-1.5 py-0.2 rounded-full bg-teal-100 text-teal-800 text-[11px]">0</span>
+        </button>
+        <button
+          type="button"
+          id="btnSaveTop"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-sm transition cursor-pointer"
+        >
+          <span>Save Locally</span>
+        </button>
+        <button
+          type="button"
+          id="btnPreviewPdfTop"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition cursor-pointer"
+        >
+          <span>Generate Patient PDF</span>
+        </button>
+        <button
+          type="button"
+          id="btnNewPatientTop"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+        >
+          <span>New Case</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Notification Banner -->
+  <div id="statusBanner" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 hidden no-print">
+    <div id="statusBannerInner" class="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between border">
+      <span id="statusBannerText"></span>
+      <button type="button" id="btnDismissBanner" class="ml-4 text-xs underline opacity-80 hover:opacity-100 cursor-pointer">
+        Dismiss
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+    <!-- Clinic Branding & Header Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+          <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">Clinic &amp; Practitioner Details (Printed on Patient PDF)</h2>
+        </div>
+        <button type="button" id="btnSaveClinicDefaults" class="text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer">
+          Save Clinic Defaults
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="lg:col-span-2">
+          <label for="clinicName" class="block text-[11px] font-semibold text-slate-600 mb-1">Dental Clinic / Hospital Name</label>
+          <input id="clinicName" type="text" value="SmileCare Dental Clinic & Implant Centre" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="doctorName" class="block text-[11px] font-semibold text-slate-600 mb-1">Consultant Doctor</label>
+          <input id="doctorName" type="text" value="Dr. A. Sharma, BDS, MDS" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="regNo" class="block text-[11px] font-semibold text-slate-600 mb-1">State Dental Council Reg.</label>
+          <input id="regNo" type="text" value="DCI/Reg-14892" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="clinicContact" class="block text-[11px] font-semibold text-slate-600 mb-1">Clinic Contact / Address</label>
+          <input id="clinicContact" type="text" value="+91 98765 43210 | Main Road" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="opdNo" class="block text-[11px] font-semibold text-slate-600 mb-1">OPD No.</label>
+            <input id="opdNo" type="text" placeholder="OPD-101" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="visitDate" class="block text-[11px] font-semibold text-slate-600 mb-1">Date</label>
+            <input id="visitDate" type="date" class="w-full rounded-xl border border-slate-300 px-2 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section Jump Bar -->
+    <nav aria-label="Form Sections" class="bg-white border border-slate-200 rounded-2xl p-2 flex flex-wrap gap-1.5 shadow-sm no-print">
+      <a href="#sec-1" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">1. Demographics &amp; C/O</a>
+      <a href="#sec-2" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">2. Dental &amp; Habits</a>
+      <a href="#sec-3" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">3. Medical &amp; Family</a>
+      <a href="#sec-4" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">4. General &amp; Extra-Oral</a>
+      <a href="#sec-5" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">5. Soft Tissue &amp; Perio</a>
+      <a href="#sec-6" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">6. Interactive Odontogram</a>
+      <a href="#sec-7" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition">7. Diagnosis, Plan &amp; PDF</a>
+    </nav>
+
+    <form id="caseHistoryForm" class="space-y-5" onsubmit="return false;">
+      <!-- SECTION 1: Patient Demographics & Chief Complaint + HOPI -->
+      <section id="sec-1" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="border-b border-slate-100 pb-2.5 mb-4">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 1</span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Patient Demographics, Chief Complaint (C/O) &amp; HOPI</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 mb-4">
+          <div class="sm:col-span-4">
+            <label for="patientName" class="block text-xs font-semibold text-slate-700 mb-1">Patient Full Name *</label>
+            <input id="patientName" type="text" placeholder="Enter patient name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="age" class="block text-xs font-semibold text-slate-700 mb-1">Age (Yrs)</label>
+            <input id="age" type="number" min="0" max="125" placeholder="32" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="sex" class="block text-xs font-semibold text-slate-700 mb-1">Sex</label>
+            <select id="sex" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">Select</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="sm:col-span-4">
+            <label for="phone" class="block text-xs font-semibold text-slate-700 mb-1">Contact Number</label>
+            <input id="phone" type="tel" placeholder="+91 XXXXX XXXXX" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+          <div>
+            <label for="address" class="block text-xs font-semibold text-slate-700 mb-1">Address / Locality</label>
+            <input id="address" type="text" placeholder="Locality / Town / City" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="occupation" class="block text-xs font-semibold text-slate-700 mb-1">Occupation</label>
+            <input id="occupation" type="text" placeholder="e.g., Teacher, Engineer, Homemaker" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <label for="chiefComplaint" class="block text-xs font-semibold text-slate-700 mb-1">
+              Chief Complaint (C/O) &amp; Duration <span class="font-normal text-slate-500">(In patient's own words)</span>
+            </label>
+            <textarea id="chiefComplaint" rows="3" placeholder="e.g., Pain in lower right back tooth since 5 days; sensitivity to cold water..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label for="hopiOnset" class="block text-[11px] font-semibold text-slate-700 mb-1">Onset &amp; Progression</label>
+                <input id="hopiOnset" type="text" placeholder="Sudden / Gradual" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label for="hopiAggravating" class="block text-[11px] font-semibold text-slate-700 mb-1">Aggravating Factors</label>
+                <input id="hopiAggravating" type="text" placeholder="Hot, cold, chewing" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label for="hopiRelieving" class="block text-[11px] font-semibold text-slate-700 mb-1">Relieving Factors</label>
+                <input id="hopiRelieving" type="text" placeholder="Analgesics, rest" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+            </div>
+            <div>
+              <label for="hopiDetails" class="block text-xs font-semibold text-slate-700 mb-1">History of Present Illness (HOPI) &amp; Prior Care</label>
+              <textarea id="hopiDetails" rows="2" placeholder="Nocturnal pain, radiation, swelling, pus discharge, prior medication/dental visits for this episode..." class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 & 3 Side-by-Side on Desktop -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- SECTION 2: Past Dental History & Personal / Habit History -->
+        <section id="sec-2" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="border-b border-slate-100 pb-2.5 mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 2</span>
+              <h2 class="text-base font-bold text-slate-900">Past Dental History &amp; Personal / Habit History</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3.5">
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <h3 class="text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-2">Past Dental History</h3>
+                <div id="pastDentalChecks" class="space-y-1.5"></div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <h3 class="text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-2">Personal &amp; Oral Habits</h3>
+                <div id="habitChecks" class="space-y-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="dentalNotes" class="block text-xs font-semibold text-slate-700 mb-1">Past Dental / LA Notes</label>
+              <input id="dentalNotes" type="text" placeholder="Any LA allergy/syncope, prior RCT/extraction details" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="habitNotes" class="block text-xs font-semibold text-slate-700 mb-1">Brushing Method &amp; Habit Frequency</label>
+              <input id="habitNotes" type="text" placeholder="e.g., Soft brush, circular; tobacco frequency/yrs" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: Past Medical History & Family History -->
+        <section id="sec-3" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="border-b border-slate-100 pb-2.5 mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 3</span>
+              <h2 class="text-base font-bold text-slate-900">Past Medical History &amp; Family History</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 mb-3.5">
+              <div class="sm:col-span-7 bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <h3 class="text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-2">Systemic Medical History</h3>
+                <div id="medicalChecks" class="space-y-1.5"></div>
+              </div>
+              <div class="sm:col-span-5 bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex flex-col justify-between">
+                <div>
+                  <h3 class="text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-2">Family History</h3>
+                  <div id="familyChecks" class="space-y-1.5"></div>
+                </div>
+                <div class="mt-2.5">
+                  <label for="familyNotes" class="block text-[11px] font-semibold text-slate-600 mb-1">Family Notes</label>
+                  <input id="familyNotes" type="text" placeholder="Specify condition" class="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="currentMedications" class="block text-xs font-semibold text-slate-700 mb-1">Current Medications</label>
+              <input id="currentMedications" type="text" placeholder="Drug name, dose & frequency" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="allergiesAndMedicalNotes" class="block text-xs font-semibold text-slate-700 mb-1">Allergies (Drug/LA/Latex) &amp; Notes</label>
+              <input id="allergiesAndMedicalNotes" type="text" placeholder="NKDA or specify allergies / HbA1c / INR" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- SECTION 4 & 5 Side-by-Side on Desktop -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- SECTION 4: General & Extra-Oral Examination -->
+        <section id="sec-4" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="border-b border-slate-100 pb-2.5 mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 4</span>
+              <h2 class="text-base font-bold text-slate-900">General &amp; Extra-Oral Examination</h2>
+            </div>
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 mb-3.5">
+              <div id="extraOralChecks" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="vitalsNotes" class="block text-xs font-semibold text-slate-700 mb-1">General Build, Gait &amp; Vitals</label>
+              <input id="vitalsNotes" type="text" placeholder="e.g., Normal build, BP 120/80 mmHg, Pulse 74/min" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="extraOralNotes" class="block text-xs font-semibold text-slate-700 mb-1">TMJ, Mouth Opening &amp; Lymph Nodes</label>
+              <input id="extraOralNotes" type="text" placeholder="e.g., Inter-incisal opening 42 mm, LN non-palpable" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: Intra-Oral Soft Tissue, Periodontal & Occlusion -->
+        <section id="sec-5" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="border-b border-slate-100 pb-2.5 mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 5</span>
+              <h2 class="text-base font-bold text-slate-900">Intra-Oral Soft Tissue, Periodontal &amp; Occlusion</h2>
+            </div>
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 mb-3.5">
+              <div id="softTissueChecks" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="softTissueNotes" class="block text-xs font-semibold text-slate-700 mb-1">Mucosa, Gingiva &amp; Lesion Details</label>
+              <input id="softTissueNotes" type="text" placeholder="Site, size, consistency, BOP, pockets, furcation" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="occlusionNotes" class="block text-xs font-semibold text-slate-700 mb-1">Occlusion &amp; Calculus / Stain Status</label>
+              <input id="occlusionNotes" type="text" placeholder="Angle Class I/II/III, overjet/overbite, calculus" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- SECTION 6: INTERACTIVE ODONTOGRAM & TOOTH EXAMINATION CHART -->
+      <section id="sec-6" class="bg-white border-2 border-amber-200/90 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-3.5 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">Section 6</span>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Interactive Odontogram &amp; Tooth Examination</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+              Click any tooth checkbox/illustration to select single or multiple teeth (e.g., <span class="font-semibold text-slate-700">17, 18</span>), or click individual 5-surface rings (M, D, B, L, O) to paint clinical conditions.
+            </p>
+          </div>
+
+          <!-- Dentition Toggle & Surface Tool Palette -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button type="button" id="btnDentitionPermanent" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer">
+                Permanent (32)
+              </button>
+              <button type="button" id="btnDentitionPrimary" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">
+                Primary (20)
+              </button>
+            </div>
+            <button type="button" id="btnClearToothSelection" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              Clear Selection
+            </button>
+          </div>
+        </div>
+
+        <!-- Surface Paint Tool Palette & Whole-Tooth Status Quick Overlay -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-700 mr-1">Surface Brush:</span>
+            <button type="button" data-surface-tool="caries" class="surface-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-rose-300 bg-rose-50 text-rose-800 ring-2 ring-rose-500 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Caries
+            </button>
+            <button type="button" data-surface-tool="restoration" class="surface-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-sky-50 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Restoration
+            </button>
+            <button type="button" data-surface-tool="fracture" class="surface-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-amber-50 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Fracture / Wear
+            </button>
+            <button type="button" data-surface-tool="sealant" class="surface-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Sealant
+            </button>
+            <button type="button" data-surface-tool="clear" class="surface-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full border border-slate-400 bg-white"></span> Eraser
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-700 mr-1">Apply to Selected Tooth(s):</span>
+            <button type="button" data-tooth-overlay="missing" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-rose-400 hover:text-rose-700 cursor-pointer">Missing (X)</button>
+            <button type="button" data-tooth-overlay="rct" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-purple-400 hover:text-purple-700 cursor-pointer">RCT</button>
+            <button type="button" data-tooth-overlay="crown" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-amber-400 hover:text-amber-700 cursor-pointer">Crown</button>
+            <button type="button" data-tooth-overlay="root_stump" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-rose-400 hover:text-rose-700 cursor-pointer">Root Stump</button>
+            <button type="button" data-tooth-overlay="implant" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-teal-400 hover:text-teal-700 cursor-pointer">Implant</button>
+            <button type="button" data-tooth-overlay="impacted" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 hover:border-indigo-400 hover:text-indigo-700 cursor-pointer">Impacted</button>
+            <button type="button" data-tooth-overlay="normal" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer">Reset Status</button>
+          </div>
+        </div>
+
+        <!-- Visual Odontogram Grid (Horizontal scroll on narrow screens, full 16-column arch on desktop) -->
+        <div class="overflow-x-auto thin-scroll border border-slate-200 rounded-2xl bg-gradient-to-b from-slate-50/70 via-white to-slate-50/70 p-3 sm:p-4 mb-5">
+          <div class="min-w-[920px] space-y-2.5">
+            <!-- Upper Arch Header -->
+            <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+              <span>Upper Right (Quadrant 1)</span>
+              <span class="text-slate-500">Maxillary Arch (18 &ndash; 28)</span>
+              <span>Upper Left (Quadrant 2)</span>
+            </div>
+
+            <!-- Upper Arch Teeth Row (Horizontal) -->
+            <div id="upperArchGrid" class="dental-arch-row"></div>
+
+            <!-- Midline Divider -->
+            <div class="relative flex items-center justify-center py-1">
+              <div class="w-full border-t border-dashed border-slate-300"></div>
+              <span class="absolute bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Right &larr; Occlusal Midline &rarr; Left
+              </span>
+            </div>
+
+            <!-- Lower Arch Teeth Row (Horizontal) -->
+            <div id="lowerArchGrid" class="dental-arch-row"></div>
+
+            <!-- Lower Arch Footer -->
+            <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+              <span>Lower Right (Quadrant 4)</span>
+              <span class="text-slate-500">Mandibular Arch (48 &ndash; 38)</span>
+              <span>Lower Left (Quadrant 3)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tooth Clinical Entry Panel (Inspired by Reference Layout) -->
+        <div class="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-4 sm:p-5 mb-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <h3 class="text-sm font-bold text-slate-900">Tooth Examination &amp; Clinical Entry</h3>
+            <span class="text-xs text-slate-500">Select tooth(s) on the chart above, pick findings/diagnosis/treatment, and save to the table</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <!-- Selected Tooth(s) -->
+            <div>
+              <label for="selectedTeethInput" class="block text-xs font-bold text-slate-700 mb-1">Tooth (FDI)</label>
+              <input
+                id="selectedTeethInput"
+                type="text"
+                placeholder="Click teeth above (e.g., 17, 18 or 36)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <!-- Oral Examinations Multi-Select Tags -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Oral Examinations</label>
+              <div class="relative">
+                <select id="examTagSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="">+ Add examination finding...</option>
+                  <option value="Dental Caries">Dental Caries</option>
+                  <option value="Deep Dental Caries">Deep Dental Caries</option>
+                  <option value="Tooth Missing">Tooth Missing</option>
+                  <option value="Root Stump">Root Stump</option>
+                  <option value="Tender on Percussion (TOP+)">Tender on Percussion (TOP+)</option>
+                  <option value="Mobility Grade I">Mobility Grade I</option>
+                  <option value="Mobility Grade II">Mobility Grade II</option>
+                  <option value="Mobility Grade III">Mobility Grade III</option>
+                  <option value="Furcation Involvement">Furcation Involvement</option>
+                  <option value="Attrition / Abrasion / Erosion">Attrition / Abrasion / Erosion</option>
+                  <option value="Crown Fracture / Ellis Class">Crown Fracture</option>
+                  <option value="Impacted / Partially Erupted">Impacted / Partially Erupted</option>
+                  <option value="Existing Restoration / Crown">Existing Restoration / Crown</option>
+                </select>
+              </div>
+              <div id="selectedExamTags" class="flex flex-wrap gap-1.5 mt-2"></div>
+            </div>
+
+            <!-- Tooth Investigations Multi-Select Tags -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Investigations (Tooth-Specific)</label>
+              <select id="toothInvSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="">+ Add investigation...</option>
+                <option value="IOPA Radiograph">IOPA Radiograph</option>
+                <option value="Bitewing Radiograph">Bitewing Radiograph</option>
+                <option value="OPG">OPG</option>
+                <option value="CBCT Mandible">CBCT Mandible</option>
+                <option value="CBCT Maxilla">CBCT Maxilla</option>
+                <option value="Pulp Vitality Test (Cold/EPT)">Pulp Vitality Test (Cold/EPT)</option>
+              </select>
+              <div id="selectedToothInvTags" class="flex flex-wrap gap-1.5 mt-2"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <!-- Diagnosis -->
+            <div>
+              <label for="toothDiagnosisInput" class="block text-xs font-bold text-slate-700 mb-1">Diagnosis</label>
+              <input
+                id="toothDiagnosisInput"
+                type="text"
+                list="diagnosisSuggestions"
+                placeholder="e.g., Irreversible Pulpitis / Dental Caries"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <datalist id="diagnosisSuggestions">
+                <option value="Dental Caries (Enamel/Dentin)"></option>
+                <option value="Symptomatic Irreversible Pulpitis"></option>
+                <option value="Pulp Necrosis with Symptomatic Apical Periodontitis"></option>
+                <option value="Acute Periapical Abscess"></option>
+                <option value="Chronic Generalized Periodontitis"></option>
+                <option value="Localized Periodontitis"></option>
+                <option value="Root Stump / Non-Restorable Tooth"></option>
+                <option value="Impacted Mandibular Third Molar"></option>
+                <option value="Edentulous Space"></option>
+              </datalist>
+            </div>
+
+            <!-- Provisional Diagnosis -->
+            <div>
+              <label for="toothProvDiagnosisInput" class="block text-xs font-bold text-slate-700 mb-1">Provisional Diagnosis</label>
+              <input
+                id="toothProvDiagnosisInput"
+                type="text"
+                list="provDiagnosisSuggestions"
+                placeholder="e.g., Acute Pulpitis / Periodontal Disease"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <datalist id="provDiagnosisSuggestions">
+                <option value="Reversible Pulpitis"></option>
+                <option value="Irreversible Pulpitis"></option>
+                <option value="Apical Periodontitis"></option>
+                <option value="Periodontal Disease"></option>
+                <option value="Pericoronitis"></option>
+                <option value="Dentinal Hypersensitivity"></option>
+              </datalist>
+            </div>
+
+            <!-- Clinical Notes for Tooth -->
+            <div>
+              <label for="toothEntryNotes" class="block text-xs font-bold text-slate-700 mb-1">Clinical Notes</label>
+              <input
+                id="toothEntryNotes"
+                type="text"
+                placeholder="Write tooth-specific clinical findings..."
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <!-- Treatment Planned -->
+            <div class="md:col-span-4">
+              <label for="toothTreatmentSelect" class="block text-xs font-bold text-slate-700 mb-1">Treatment Planned</label>
+              <select id="toothTreatmentSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="">Select treatment...</option>
+                <option value="Composite Restoration">Composite Restoration</option>
+                <option value="GIC Restoration">GIC Restoration</option>
+                <option value="Indirect Pulp Capping (IPC)">Indirect Pulp Capping (IPC)</option>
+                <option value="Root Canal Treatment (RCT)">Root Canal Treatment (RCT)</option>
+                <option value="RCT + Full Coverage Crown">RCT + Full Coverage Crown</option>
+                <option value="Full Coverage Crown / Bridge">Full Coverage Crown / Bridge</option>
+                <option value="Simple Extraction">Simple Extraction</option>
+                <option value="Surgical Extraction / Disimpaction">Surgical Extraction / Disimpaction</option>
+                <option value="Scaling & Root Planing (SRP)">Scaling &amp; Root Planing (SRP)</option>
+                <option value="Dental Implant">Dental Implant</option>
+                <option value="Removable / Fixed Prosthesis">Removable / Fixed Prosthesis</option>
+                <option value="Pit & Fissure Sealant">Pit &amp; Fissure Sealant</option>
+                <option value="Observation / Follow-up">Observation / Follow-up</option>
+              </select>
+            </div>
+
+            <!-- Treatment Notes -->
+            <div class="md:col-span-5">
+              <label for="toothTreatmentNotes" class="block text-xs font-bold text-slate-700 mb-1">Treatment Notes</label>
+              <input
+                id="toothTreatmentNotes"
+                type="text"
+                placeholder="e.g., Single-sitting RCT / Zirconia crown / Post-op instructions..."
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <!-- Save Tooth Entry Button -->
+            <div class="md:col-span-3 flex justify-end">
+              <button
+                type="button"
+                id="btnAddToothEntry"
+                class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white shadow-sm transition cursor-pointer"
+              >
+                <span>+ Save Tooth Entry</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved Tooth Examination Entries Table -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-100/80 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Recorded Tooth Examination Summary</span>
+            <span id="toothEntriesCount" class="text-xs font-semibold text-slate-600">0 entries</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                  <th class="py-2.5 px-3">Tooth</th>
+                  <th class="py-2.5 px-3">Oral Exam &amp; Surfaces</th>
+                  <th class="py-2.5 px-3">Investigations</th>
+                  <th class="py-2.5 px-3">Diagnosis / Prov. Dx</th>
+                  <th class="py-2.5 px-3">Treatment &amp; Notes</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="toothEntriesTableBody" class="divide-y divide-slate-200 bg-white">
+                <tr>
+                  <td colspan="6" class="py-5 px-4 text-center text-xs text-slate-400 italic">
+                    No individual tooth entries added yet. Select tooth(s) on the chart above and click "+ Save Tooth Entry".
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 7: Overall Investigations, Diagnosis, Treatment Plan, Prescription & Submit -->
+      <section id="sec-7" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="border-b border-slate-100 pb-2.5 mb-4">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Section 7</span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Overall Investigations, Diagnosis, Treatment Plan &amp; Patient Handout</h2>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 mb-4">
+          <h3 class="text-[11px] font-bold uppercase tracking-wide text-slate-700 mb-2">Overall Investigations Ordered / Reviewed</h3>
+          <div id="investigationChecks" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label for="radiologyFindings" class="block text-xs font-semibold text-slate-700 mb-1">Radiographic Findings (IOPA / OPG / CBCT)</label>
+            <textarea id="radiologyFindings" rows="2" placeholder="Caries depth, periapical radiolucency, alveolar bone level, root morphology..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div>
+            <label for="labFindings" class="block text-xs font-semibold text-slate-700 mb-1">Laboratory / Blood / Vitality / Biopsy Findings</label>
+            <textarea id="labFindings" rows="2" placeholder="RBS/HbA1c, CBC, PT/INR, BT/CT, vitality test results..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label for="differentialDiagnosis" class="block text-xs font-semibold text-slate-700 mb-1">Differential Diagnosis</label>
+            <textarea id="differentialDiagnosis" rows="2" placeholder="Possible conditions considered..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div>
+            <label for="definitiveDiagnosis" class="block text-xs font-semibold text-slate-700 mb-1">Final / Definitive Diagnosis</label>
+            <textarea id="definitiveDiagnosis" rows="2" placeholder="Confirmed diagnosis for the patient..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label for="treatmentPlan" class="block text-xs font-semibold text-slate-700 mb-1">Phased Treatment Plan</label>
+            <textarea id="treatmentPlan" rows="3" placeholder="Phase I (Emergency/Prophylaxis), Phase II (Restorative/Endo/Surgical), Phase III (Prosthetic/Rehab)..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div>
+            <label for="prescriptionAdvice" class="block text-xs font-semibold text-slate-700 mb-1">Prescription (Rx) &amp; Home Care Advice (Printed on Patient PDF)</label>
+            <textarea id="prescriptionAdvice" rows="3" placeholder="e.g., Tab. Amoxicillin 500mg TID x 5 days, Tab. Aceclofenac + Paracetamol SOS, Warm saline rinses, Chlorhexidine mouthwash..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-3 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-4">
+            <div>
+              <label for="followUpDate" class="block text-[11px] font-semibold text-slate-700 mb-1">Next Follow-Up / Recall Date</label>
+              <input id="followUpDate" type="date" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <label for="consentCheckbox" class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer mt-4 sm:mt-5">
+              <input id="consentCheckbox" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer" />
+              <span>Diagnosis, treatment options, risks &amp; estimated cost explained; informed consent obtained.</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Final Submit & Generate PDF Action Bar -->
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            id="btnSaveBottom"
+            class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-sm transition cursor-pointer"
+          >
+            <span>Save Case in Browser</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnSubmitGeneratePdf"
+            class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm sm:text-base font-bold bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white shadow-md transition cursor-pointer"
+          >
+            <span>Submit &amp; Generate Patient PDF Report</span>
+          </button>
+        </div>
+      </section>
+    </form>
+  </main>
+
+  <!-- PATIENT-READY A4 PDF PREVIEW & DOWNLOAD MODAL -->
+  <div id="pdfModal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs hidden overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+      <!-- Modal Toolbar -->
+      <div class="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">Patient Dental Case Summary &amp; Treatment Report (A4)</h3>
+          <p class="text-xs text-slate-300">Review the formatted report below, then click Download PDF or Print for your patient.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btnDownloadPdfNow"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-teal-500 hover:bg-teal-600 text-white shadow transition cursor-pointer"
+          >
+            <span>Download PDF</span>
+          </button>
+          <button
+            type="button"
+            id="btnPrintPdfNow"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-700 hover:bg-slate-600 text-white transition cursor-pointer"
+          >
+            <span>Print</span>
+          </button>
+          <button
+            type="button"
+            id="btnClosePdfModal"
+            class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
+          >
+            <span>Close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable A4 Sheet Container -->
+      <div class="bg-slate-200 p-3 sm:p-6 overflow-x-auto">
+        <div id="pdfPrintableArea" class="a4-sheet shadow-lg border border-slate-300 text-[11px] leading-snug">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVED PATIENTS DRAWER / MODAL -->
+  <div id="savedPatientsModal" class="fixed inset-0 z-50 bg-slate-900/60 hidden overflow-y-auto p-4">
+    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden mt-8">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Saved OPD Patient Records</h3>
+          <p class="text-xs text-slate-500">Stored locally in your browser. Click any record to load or delete.</p>
+        </div>
+        <button type="button" id="btnCloseSavedModal" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+          Close
+        </button>
+      </div>
+      <div id="savedCasesList" class="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto thin-scroll"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CLINICAL CHECKBOX DEFINITIONS (IDA OPD SEQUENCE)
+    // =========================================================================
+    const CHECKBOX_GROUPS = {
+      pastDentalChecks: [
+        "Previous dental visit / checkup",
+        "Oral prophylaxis (scaling)",
+        "Restoration / Filling",
+        "Root canal treatment (RCT)",
+        "Crown / Bridge / Denture",
+        "Extraction / Minor surgery",
+        "Previous LA given (no reaction)"
+      ],
+      habitChecks: [
+        "Brushes once daily",
+        "Brushes twice daily",
+        "Interdental aid / Mouthwash",
+        "Tobacco smoking",
+        "Smokeless tobacco / Gutka / Paan",
+        "Alcohol consumption",
+        "Bruxism / Clenching"
+      ],
+      medicalChecks: [
+        "No significant medical illness",
+        "Diabetes Mellitus",
+        "Hypertension",
+        "Heart / CVS / Rheumatic fever",
+        "Asthma / Respiratory / TB",
+        "Bleeding disorder / Anticoagulants",
+        "Liver / Kidney / Thyroid / Epilepsy",
+        "Hepatitis / HIV / Infectious illness",
+        "Drug / LA / Latex allergy",
+        "Pregnancy / Lactation"
+      ],
+      familyChecks: [
+        "Non-contributory",
+        "Diabetes / HTN / Heart disease",
+        "Bleeding disorder / Malignancy",
+        "Dental / jaw traits"
+      ],
+      extraOralChecks: [
+        "Build & gait normal",
+        "Facial symmetry & profile normal",
+        "Facial asymmetry / Swelling",
+        "Lips competent & normal",
+        "TMJ normal (no click/pain)",
+        "TMJ clicking / tenderness",
+        "Lymph nodes non-palpable",
+        "Lymph nodes palpable"
+      ],
+      softTissueChecks: [
+        "Mucosa, tongue, palate & floor normal",
+        "Gingiva normal (colour & contour)",
+        "Gingivitis / Bleeding on probing",
+        "Periodontal pockets / Recession",
+        "Ulcer / White-red patch / Growth",
+        "Intra-oral swelling / Sinus tract"
+      ],
+      investigationChecks: [
+        "IOPA Radiograph",
+        "Bitewing Radiograph",
+        "OPG (Panoramic)",
+        "CBCT / Occlusal",
+        "Pulp Vitality (Cold/EPT)",
+        "Blood Sugar (FBS/RBS/HbA1c)",
+        "CBC / PT-INR / BT-CT",
+        "Biopsy / Histopathology"
+      ]
+    };
+
+    const STORAGE_KEY = "ida_dental_opd_cases_v2";
+    const CLINIC_STORAGE_KEY = "ida_dental_clinic_defaults_v1";
+
+    const FIELD_IDS = [
+      "clinicName", "doctorName", "regNo", "clinicContact", "opdNo", "visitDate",
+      "patientName", "age", "sex", "phone", "address", "occupation",
+      "chiefComplaint", "hopiOnset", "hopiAggravating", "hopiRelieving", "hopiDetails",
+      "dentalNotes", "habitNotes", "familyNotes", "currentMedications", "allergiesAndMedicalNotes",
+      "vitalsNotes", "extraOralNotes", "softTissueNotes", "occlusionNotes",
+      "radiologyFindings", "labFindings", "differentialDiagnosis", "definitiveDiagnosis",
+      "treatmentPlan", "prescriptionAdvice", "followUpDate"
+    ];
+
+    // =========================================================================
+    // 2. ODONTOGRAM STATE & ANATOMICAL SVG RENDERER
+    // =========================================================================
+    const PERMANENT_UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
+    const PERMANENT_LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
+    const PRIMARY_UPPER = [55, 54, 53, 52, 51, 61, 62, 63, 64, 65];
+    const PRIMARY_LOWER = [85, 84, 83, 82, 81, 71, 72, 73, 74, 75];
+
+    const SURFACE_COLORS = {
+      clear: "#ffffff",
+      caries: "#f43f5e",       // Rose/Red
+      restoration: "#0ea5e9",  // Sky Blue
+      fracture: "#f59e0b",     // Amber
+      sealant: "#10b981"       // Emerald
+    };
+
+    let dentitionMode = "permanent"; // "permanent" | "primary"
+    let activeSurfaceTool = "caries";
+    let selectedTeeth = new Set();
+
+    // Per-tooth clinical state: { [fdi]: { surfaces: { M, D, B, L, O }, overlay: 'normal'|'missing'|'rct'|'crown'|'root_stump'|'implant'|'impacted' } }
+    let toothChartState = {};
+
+    // Current tags in the Tooth Clinical Entry form
+    let currentExamTags = [];
+    let currentToothInvTags = [];
+
+    // Saved tooth entries array: [{ id, teeth, exams, investigations, diagnosis, provDiagnosis, notes, treatment, treatmentNotes }]
+    let toothEntries = [];
+
+    function getToothState(fdi) {
+      if (!toothChartState[fdi]) {
+        toothChartState[fdi] = {
+          surfaces: { M: "clear", D: "clear", B: "clear", L: "clear", O: "clear" },
+          overlay: "normal"
+        };
+      }
+      return toothChartState[fdi];
+    }
+
+    function getToothType(fdi) {
+      const unit = fdi % 10;
+      const isPrimary = fdi >= 51;
+      if (isPrimary) {
+        if (unit >= 4) return "molar";
+        if (unit === 3) return "canine";
+        return "incisor";
+      }
+      if (unit >= 6) return "molar";
+      if (unit >= 4) return "premolar";
+      if (unit === 3) return "canine";
+      return "incisor";
+    }
+
+    // Stylized anatomical crown & root SVG matching the reference chart aesthetic
+    function buildAnatomicalToothSVG(fdi, isUpper, overlay) {
+      const type = getToothType(fdi);
+      const isMissing = overlay === "missing";
+      const isRootStump = overlay === "root_stump";
+      const isImplant = overlay === "implant";
+      const isCrown = overlay === "crown";
+      const isRct = overlay === "rct";
+      const isImpacted = overlay === "impacted";
+
+      const rootFill = "#f59e0b";
+      const crownFill = isCrown ? "#fde68a" : "#fefce8";
+      const strokeCol = "#334155";
+
+      let paths = "";
+
+      if (isImplant) {
+        // Titanium screw implant + crown
+        paths = isUpper
+          ? `<rect x="14" y="6" width="12" height="24" rx="2" fill="#94a3b8" stroke="${strokeCol}" stroke-width="1.4"/>
+             <line x1="14" y1="11" x2="26" y2="11" stroke="${strokeCol}" stroke-width="1.2"/>
+             <line x1="14" y1="16" x2="26" y2="16" stroke="${strokeCol}" stroke-width="1.2"/>
+             <line x1="14" y1="21" x2="26" y2="21" stroke="${strokeCol}" stroke-width="1.2"/>
+             <rect x="9" y="30" width="22" height="22" rx="6" fill="#e0f2fe" stroke="${strokeCol}" stroke-width="1.5"/>`
+          : `<rect x="9" y="6" width="22" height="22" rx="6" fill="#e0f2fe" stroke="${strokeCol}" stroke-width="1.5"/>
+             <rect x="14" y="28" width="12" height="24" rx="2" fill="#94a3b8" stroke="${strokeCol}" stroke-width="1.4"/>
+             <line x1="14" y1="33" x2="26" y2="33" stroke="${strokeCol}" stroke-width="1.2"/>
+             <line x1="14" y1="38" x2="26" y2="38" stroke="${strokeCol}" stroke-width="1.2"/>
+             <line x1="14" y1="43" x2="26" y2="43" stroke="${strokeCol}" stroke-width="1.2"/>`;
+      } else if (type === "molar") {
+        if (isUpper) {
+          paths = `
+            <path d="M10 30 L8 8 Q11 5 14 10 L17 26 L20 7 Q22 5 24 10 L26 26 L29 9 Q32 6 33 11 L30 30 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${!isRootStump ? `<path d="M8 30 Q6 43 10 51 Q15 54 20 51 Q25 54 30 51 Q34 43 32 30 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            ${isRct ? `<line x1="12" y1="11" x2="15" y2="34" stroke="#9333ea" stroke-width="2"/><line x1="22" y1="10" x2="21" y2="34" stroke="#9333ea" stroke-width="2"/><line x1="30" y1="11" x2="26" y2="34" stroke="#9333ea" stroke-width="2"/>` : ""}
+          `;
+        } else {
+          paths = `
+            ${!isRootStump ? `<path d="M8 28 Q6 15 10 7 Q15 4 20 7 Q25 4 30 7 Q34 15 32 28 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            <path d="M9 28 L11 50 Q14 53 16 48 L20 33 L24 48 Q26 53 29 50 L31 28 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${isRct ? `<line x1="14" y1="24" x2="13" y2="48" stroke="#9333ea" stroke-width="2"/><line x1="26" y1="24" x2="27" y2="48" stroke="#9333ea" stroke-width="2"/>` : ""}
+          `;
+        }
+      } else if (type === "premolar") {
+        if (isUpper) {
+          paths = `
+            <path d="M12 30 L14 8 Q17 5 19 10 L20 22 L21 10 Q23 5 26 8 L28 30 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${!isRootStump ? `<path d="M11 30 Q9 43 13 51 Q20 54 27 51 Q31 43 29 30 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            ${isRct ? `<line x1="17" y1="10" x2="18" y2="35" stroke="#9333ea" stroke-width="2"/><line x1="23" y1="10" x2="22" y2="35" stroke="#9333ea" stroke-width="2"/>` : ""}
+          `;
+        } else {
+          paths = `
+            ${!isRootStump ? `<path d="M11 28 Q9 15 13 7 Q20 4 27 7 Q31 15 29 28 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            <path d="M13 28 L17 51 Q20 54 23 51 L27 28 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${isRct ? `<line x1="20" y1="22" x2="20" y2="50" stroke="#9333ea" stroke-width="2.2"/>` : ""}
+          `;
+        }
+      } else if (type === "canine") {
+        if (isUpper) {
+          paths = `
+            <path d="M13 31 L18 5 Q20 3 22 5 L27 31 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${!isRootStump ? `<path d="M12 31 Q11 43 20 53 Q29 43 28 31 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            ${isRct ? `<line x1="20" y1="7" x2="20" y2="38" stroke="#9333ea" stroke-width="2.2"/>` : ""}
+          `;
+        } else {
+          paths = `
+            ${!isRootStump ? `<path d="M12 27 Q11 15 20 5 Q29 15 28 27 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            <path d="M13 27 L18 53 Q20 55 22 53 L27 27 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${isRct ? `<line x1="20" y1="20" x2="20" y2="51" stroke="#9333ea" stroke-width="2.2"/>` : ""}
+          `;
+        }
+      } else {
+        // Incisor
+        if (isUpper) {
+          paths = `
+            <path d="M13 30 L17 7 Q20 5 23 7 L27 30 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${!isRootStump ? `<path d="M12 30 L11 50 Q20 53 29 50 L28 30 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            ${isRct ? `<line x1="20" y1="9" x2="20" y2="38" stroke="#9333ea" stroke-width="2.2"/>` : ""}
+          `;
+        } else {
+          paths = `
+            ${!isRootStump ? `<path d="M12 28 L12 8 Q20 5 28 8 L28 28 Z" fill="${crownFill}" stroke="${strokeCol}" stroke-width="1.5"/>` : ""}
+            <path d="M14 28 L18 51 Q20 53 22 51 L26 28 Z" fill="${rootFill}" stroke="${strokeCol}" stroke-width="1.4" stroke-linejoin="round"/>
+            ${isRct ? `<line x1="20" y1="20" x2="20" y2="49" stroke="#9333ea" stroke-width="2.2"/>` : ""}
+          `;
+        }
+      }
+
+      const missingOverlay = isMissing
+        ? `<line x1="5" y1="5" x2="35" y2="53" stroke="#e11d48" stroke-width="3" stroke-linecap="round"/>
+           <line x1="35" y1="5" x2="5" y2="53" stroke="#e11d48" stroke-width="3" stroke-linecap="round"/>`
+        : "";
+
+      const impactedBadge = isImpacted
+        ? `<rect x="4" y="21" width="32" height="14" rx="4" fill="#4f46e5"/>
+           <text x="20" y="31" text-anchor="middle" font-size="8" font-weight="bold" fill="#ffffff">IMP</text>`
+        : "";
+
+      return `
+        <svg viewBox="0 0 40 58" class="w-8 h-12 sm:w-9 sm:h-13 mx-auto block select-none ${isMissing ? "opacity-55" : ""}">
+          ${paths}
+          ${missingOverlay}
+          ${impactedBadge}
+        </svg>
+      `;
+    }
+
+    // 5-Surface Occlusal/Incisal Circular Diagram (M, D, B, L, O)
+    function buildSurfaceWheelSVG(fdi, surfaces) {
+      const fillTop = SURFACE_COLORS[surfaces.B || "clear"];
+      const fillBottom = SURFACE_COLORS[surfaces.L || "clear"];
+      const fillLeft = SURFACE_COLORS[surfaces.M || "clear"];
+      const fillRight = SURFACE_COLORS[surfaces.D || "clear"];
+      const fillCenter = SURFACE_COLORS[surfaces.O || "clear"];
+
+      return `
+        <svg viewBox="0 0 40 40" class="w-8 h-8 mx-auto block">
+          <!-- Top (Buccal/Labial) -->
+          <path data-fdi="${fdi}" data-surface="B" class="surface-seg" d="M 6,6 A 19,19 0 0,1 34,6 L 27,13 A 9,9 0 0,0 13,13 Z" fill="${fillTop}" stroke="#64748b" stroke-width="1.2"/>
+          <!-- Right (Distal/Mesial depending on quadrant) -->
+          <path data-fdi="${fdi}" data-surface="D" class="surface-seg" d="M 34,6 A 19,19 0 0,1 34,34 L 27,27 A 9,9 0 0,0 27,13 Z" fill="${fillRight}" stroke="#64748b" stroke-width="1.2"/>
+          <!-- Bottom (Lingual/Palatal) -->
+          <path data-fdi="${fdi}" data-surface="L" class="surface-seg" d="M 34,34 A 19,19 0 0,1 6,34 L 13,27 A 9,9 0 0,0 27,27 Z" fill="${fillBottom}" stroke="#64748b" stroke-width="1.2"/>
+          <!-- Left -->
+          <path data-fdi="${fdi}" data-surface="M" class="surface-seg" d="M 6,34 A 19,19 0 0,1 6,6 L 13,13 A 9,9 0 0,0 13,27 Z" fill="${fillLeft}" stroke="#64748b" stroke-width="1.2"/>
+          <!-- Center (Occlusal/Incisal) -->
+          <circle data-fdi="${fdi}" data-surface="O" class="surface-seg" cx="20" cy="20" r="8.5" fill="${fillCenter}" stroke="#64748b" stroke-width="1.2"/>
+        </svg>
+      `;
+    }
+
+    function createToothCell(fdi, isUpper) {
+      const st = getToothState(fdi);
+      const isSelected = selectedTeeth.has(String(fdi));
+
+      const cell = document.createElement("div");
+      cell.className = `dental-tooth-col p-1 rounded-xl border transition ${
+        isSelected
+          ? "bg-amber-50 border-amber-500 ring-1 ring-amber-400 shadow-xs"
+          : "bg-white border-transparent hover:border-slate-200 hover:bg-slate-50/80"
+      }`;
+
+      const badgeBtn = document.createElement("button");
+      badgeBtn.type = "button";
+      badgeBtn.className = `inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold cursor-pointer mb-1 ${
+        isSelected ? "bg-amber-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+      }`;
+      badgeBtn.innerHTML = `<span>${isSelected ? "☑" : "☐"}</span><span>${fdi}</span>`;
+      badgeBtn.addEventListener("click", () => toggleToothSelection(String(fdi)));
+
+      const wheelWrap = document.createElement("div");
+      wheelWrap.className = "my-0.5";
+      wheelWrap.innerHTML = buildSurfaceWheelSVG(fdi, st.surfaces);
+
+      const svgWrap = document.createElement("button");
+      svgWrap.type = "button";
+      svgWrap.title = `Select Tooth ${fdi}`;
+      svgWrap.className = "cursor-pointer focus:outline-none";
+      svgWrap.innerHTML = buildAnatomicalToothSVG(fdi, isUpper, st.overlay);
+      svgWrap.addEventListener("click", () => toggleToothSelection(String(fdi)));
+
+      if (isUpper) {
+        // Reference image order for upper: Number badge -> Surface wheel -> Crown/Root illustration
+        cell.appendChild(badgeBtn);
+        cell.appendChild(wheelWrap);
+        cell.appendChild(svgWrap);
+      } else {
+        // Mirrored order for lower: Number badge -> Surface wheel -> Crown/Root illustration
+        cell.appendChild(badgeBtn);
+        cell.appendChild(wheelWrap);
+        cell.appendChild(svgWrap);
+      }
+
+      return cell;
+    }
+
+    function renderOdontogram() {
+      const upperGrid = document.getElementById("upperArchGrid");
+      const lowerGrid = document.getElementById("lowerArchGrid");
+      if (!upperGrid || !lowerGrid) return;
+
+      const upperList = dentitionMode === "permanent" ? PERMANENT_UPPER : PRIMARY_UPPER;
+      const lowerList = dentitionMode === "permanent" ? PERMANENT_LOWER : PRIMARY_LOWER;
+
+      upperGrid.className = "dental-arch-row";
+      lowerGrid.className = "dental-arch-row";
+
+      upperGrid.innerHTML = "";
+      lowerGrid.innerHTML = "";
+
+      upperList.forEach((fdi) => upperGrid.appendChild(createToothCell(fdi, true)));
+      lowerList.forEach((fdi) => lowerGrid.appendChild(createToothCell(fdi, false)));
+
+      // Attach click handlers to individual 5-surface paths
+      document.querySelectorAll(".surface-seg").forEach((seg) => {
+        seg.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const fdi = seg.getAttribute("data-fdi");
+          const surface = seg.getAttribute("data-surface");
+          const st = getToothState(fdi);
+          st.surfaces[surface] = st.surfaces[surface] === activeSurfaceTool ? "clear" : activeSurfaceTool;
+          if (!selectedTeeth.has(String(fdi))) {
+            selectedTeeth.add(String(fdi));
+            syncSelectedTeethInput();
+          }
+          renderOdontogram();
+        });
+      });
+    }
+
+    function toggleToothSelection(fdiStr) {
+      if (selectedTeeth.has(fdiStr)) {
+        selectedTeeth.delete(fdiStr);
+      } else {
+        selectedTeeth.add(fdiStr);
+      }
+      syncSelectedTeethInput();
+      renderOdontogram();
+    }
+
+    function syncSelectedTeethInput() {
+      const input = document.getElementById("selectedTeethInput");
+      if (input) {
+        input.value = Array.from(selectedTeeth).join(", ");
+      }
+    }
+
+    function applyOverlayToSelectedTeeth(overlayType) {
+      const rawVal = document.getElementById("selectedTeethInput").value.trim();
+      const teethList = rawVal
+        ? rawVal.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean)
+        : Array.from(selectedTeeth);
+
+      if (teethList.length === 0) {
+        showBanner("Select one or more teeth on the odontogram first before applying a status overlay.", "error");
+        return;
+      }
+
+      teethList.forEach((fdi) => {
+        const st = getToothState(fdi);
+        st.overlay = overlayType;
+      });
+
+      renderOdontogram();
+      showBanner(`Applied "${overlayType.replace("_", " ")}" status to tooth(s): ${teethList.join(", ")}.`, "info");
+    }
+
+    // =========================================================================
+    // 3. TOOTH CLINICAL ENTRY TAGS & SUMMARY TABLE
+    // =========================================================================
+    function renderTagPills(containerId, tagsArray, colorClasses, onRemove) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = "";
+      tagsArray.forEach((tag, index) => {
+        const pill = document.createElement("span");
+        pill.className = `inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${colorClasses}`;
+        pill.innerHTML = `<span>${escapeHtml(tag)}</span><button type="button" class="ml-1 hover:opacity-75 font-bold cursor-pointer">&times;</button>`;
+        pill.querySelector("button").addEventListener("click", () => onRemove(index));
+        container.appendChild(pill);
+      });
+    }
+
+    function refreshToothEntryTagsUI() {
+      renderTagPills("selectedExamTags", currentExamTags, "bg-amber-100 text-amber-900 border-amber-300", (idx) => {
+        currentExamTags.splice(idx, 1);
+        refreshToothEntryTagsUI();
+      });
+      renderTagPills("selectedToothInvTags", currentToothInvTags, "bg-sky-100 text-sky-900 border-sky-300", (idx) => {
+        currentToothInvTags.splice(idx, 1);
+        refreshToothEntryTagsUI();
+      });
+    }
+
+    function describeToothSurfaces(teethStr) {
+      const teeth = teethStr.split(/[\s,]+/).filter(Boolean);
+      const parts = [];
+      teeth.forEach((fdi) => {
+        const st = toothChartState[fdi];
+        if (!st) return;
+        const activeSurfs = Object.entries(st.surfaces || {})
+          .filter(([, cond]) => cond && cond !== "clear")
+          .map(([surf, cond]) => `${surf}:${cond}`);
+        const statusPart = st.overlay && st.overlay !== "normal" ? `[${st.overlay.replace("_", " ")}]` : "";
+        if (activeSurfs.length > 0 || statusPart) {
+          parts.push(`#${fdi} ${statusPart} ${activeSurfs.length ? `(${activeSurfs.join(", ")})` : ""}`.trim());
+        }
+      });
+      return parts.join("; ");
+    }
+
+    function addToothClinicalEntry() {
+      const teethVal = document.getElementById("selectedTeethInput").value.trim();
+      const diagnosis = document.getElementById("toothDiagnosisInput").value.trim();
+      const provDiagnosis = document.getElementById("toothProvDiagnosisInput").value.trim();
+      const notes = document.getElementById("toothEntryNotes").value.trim();
+      const treatment = document.getElementById("toothTreatmentSelect").value.trim();
+      const treatmentNotes = document.getElementById("toothTreatmentNotes").value.trim();
+
+      if (!teethVal) {
+        showBanner("Please select or enter at least one FDI tooth number (e.g., 36 or 17, 18).", "error");
+        return;
+      }
+
+      // Sync visual chart overlays automatically if matching exam tags were chosen
+      const teethArr = teethVal.split(/[\s,]+/).filter(Boolean);
+      teethArr.forEach((fdi) => {
+        const st = getToothState(fdi);
+        if (currentExamTags.includes("Tooth Missing")) st.overlay = "missing";
+        if (currentExamTags.includes("Root Stump")) st.overlay = "root_stump";
+        if (currentExamTags.includes("Impacted / Partially Erupted")) st.overlay = "impacted";
+        if (treatment.includes("Root Canal")) st.overlay = "rct";
+        if (treatment.includes("Crown")) st.overlay = "crown";
+        if (treatment.includes("Implant")) st.overlay = "implant";
+      });
+
+      const entry = {
+        id: `te_${Date.now()}`,
+        teeth: teethArr.join(", "),
+        exams: [...currentExamTags],
+        surfaceSummary: describeToothSurfaces(teethVal),
+        investigations: [...currentToothInvTags],
+        diagnosis,
+        provDiagnosis,
+        notes,
+        treatment,
+        treatmentNotes
+      };
+
+      toothEntries.push(entry);
+      renderOdontogram();
+      renderToothEntriesTable();
+
+      // Reset tooth entry sub-fields for next tooth
+      selectedTeeth.clear();
+      document.getElementById("selectedTeethInput").value = "";
+      document.getElementById("toothDiagnosisInput").value = "";
+      document.getElementById("toothProvDiagnosisInput").value = "";
+      document.getElementById("toothEntryNotes").value = "";
+      document.getElementById("toothTreatmentSelect").value = "";
+      document.getElementById("toothTreatmentNotes").value = "";
+      currentExamTags = [];
+      currentToothInvTags = [];
+      refreshToothEntryTagsUI();
+      renderOdontogram();
+
+      showBanner(`Saved clinical entry for Tooth ${entry.teeth}.`, "success");
+    }
+
+    function renderToothEntriesTable() {
+      const tbody = document.getElementById("toothEntriesTableBody");
+      const countBadge = document.getElementById("toothEntriesCount");
+      countBadge.textContent = `${toothEntries.length} ${toothEntries.length === 1 ? "entry" : "entries"}`;
+
+      if (toothEntries.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-5 px-4 text-center text-xs text-slate-400 italic">
+              No individual tooth entries added yet. Select tooth(s) on the chart above and click "+ Save Tooth Entry".
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      toothEntries.forEach((entry) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50";
+        const examText = [entry.exams.join(", "), entry.surfaceSummary].filter(Boolean).join(" | ") || "—";
+        const dxText = [entry.diagnosis, entry.provDiagnosis ? `(Prov: ${entry.provDiagnosis})` : ""].filter(Boolean).join(" ") || "—";
+        const txText = [entry.treatment, entry.treatmentNotes].filter(Boolean).join(" — ") || "—";
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">#${escapeHtml(entry.teeth)}</td>
+          <td class="py-2.5 px-3 text-slate-700">${escapeHtml(examText)}</td>
+          <td class="py-2.5 px-3 text-slate-700">${escapeHtml(entry.investigations.join(", ") || "—")}</td>
+          <td class="py-2.5 px-3 text-slate-800 font-medium">${escapeHtml(dxText)}</td>
+          <td class="py-2.5 px-3 text-slate-700">${escapeHtml(txText)}${entry.notes ? `<div class="text-[11px] text-slate-500 mt-0.5">Note: ${escapeHtml(entry.notes)}</div>` : ""}</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <button type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer">Remove</button>
+          </td>
+        `;
+        tr.querySelector("button").addEventListener("click", () => {
+          toothEntries = toothEntries.filter((item) => item.id !== entry.id);
+          renderToothEntriesTable();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    // =========================================================================
+    // 4. GENERAL CHECKBOX RENDERING & UTILITIES
+    // =========================================================================
+    function renderCheckboxes() {
+      Object.entries(CHECKBOX_GROUPS).forEach(([containerId, labels]) => {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = "";
+
+        labels.forEach((labelText, idx) => {
+          const inputId = `${containerId}_${idx}`;
+          const wrapper = document.createElement("label");
+          wrapper.setAttribute("for", inputId);
+          wrapper.className = "flex items-start gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-900";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.id = inputId;
+          checkbox.value = labelText;
+          checkbox.dataset.group = containerId;
+          checkbox.className = "mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer shrink-0";
+
+          const span = document.createElement("span");
+          span.className = "text-xs leading-snug";
+          span.textContent = labelText;
+
+          wrapper.appendChild(checkbox);
+          wrapper.appendChild(span);
+          container.appendChild(wrapper);
+        });
+      });
+    }
+
+    function setDefaultDate() {
+      const dateEl = document.getElementById("visitDate");
+      if (dateEl && !dateEl.value) {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, "0");
+        const dd = String(today.getDate()).padStart(2, "0");
+        dateEl.value = `${yyyy}-${mm}-${dd}`;
+      }
+    }
+
+    function showBanner(message, type = "success") {
+      const banner = document.getElementById("statusBanner");
+      const inner = document.getElementById("statusBannerInner");
+      const text = document.getElementById("statusBannerText");
+
+      text.textContent = message;
+      inner.className = "rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between border ";
+
+      if (type === "error") {
+        inner.className += "bg-rose-50 text-rose-800 border-rose-200";
+      } else if (type === "info") {
+        inner.className += "bg-sky-50 text-sky-800 border-sky-200";
+      } else {
+        inner.className += "bg-teal-50 text-teal-800 border-teal-200";
+      }
+
+      banner.classList.remove("hidden");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getCheckedInGroup(groupId) {
+      const boxes = document.querySelectorAll(`input[type="checkbox"][data-group="${groupId}"]:checked`);
+      return Array.from(boxes).map((cb) => cb.value);
+    }
+
+    // =========================================================================
+    // 5. PATIENT-READY A4 PDF REPORT BUILDER & DOWNLOADER
+    // =========================================================================
+    function buildCompactArchSnapshotSVG() {
+      const upper = dentitionMode === "permanent" ? PERMANENT_UPPER : PRIMARY_UPPER;
+      const lower = dentitionMode === "permanent" ? PERMANENT_LOWER : PRIMARY_LOWER;
+      const count = upper.length;
+      const cellW = 28;
+      const totalW = count * cellW + 20;
+
+      function renderRow(list, yOffset) {
+        return list.map((fdi, idx) => {
+          const x = 10 + idx * cellW;
+          const st = toothChartState[fdi] || { surfaces: {}, overlay: "normal" };
+          const hasAnySurface = Object.values(st.surfaces || {}).some((v) => v && v !== "clear");
+          const hasOverlay = st.overlay && st.overlay !== "normal";
+          const isHighlighted = hasAnySurface || hasOverlay;
+
+          const topCol = SURFACE_COLORS[st.surfaces?.B || "clear"];
+          const botCol = SURFACE_COLORS[st.surfaces?.L || "clear"];
+          const leftCol = SURFACE_COLORS[st.surfaces?.M || "clear"];
+          const rightCol = SURFACE_COLORS[st.surfaces?.D || "clear"];
+          const cenCol = SURFACE_COLORS[st.surfaces?.O || "clear"];
+
+          let statusBadge = "";
+          if (st.overlay === "missing") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#e11d48">MISS</text>`;
+          else if (st.overlay === "rct") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#7e22ce">RCT</text>`;
+          else if (st.overlay === "crown") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#b45309">CRN</text>`;
+          else if (st.overlay === "root_stump") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#be123c">RS</text>`;
+          else if (st.overlay === "implant") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#0f766e">IMP</text>`;
+          else if (st.overlay === "impacted") statusBadge = `<text x="${x + 13}" y="${yOffset + 35}" text-anchor="middle" font-size="8" font-weight="bold" fill="#4338ca">IMPC</text>`;
+
+          return `
+            <g>
+              <rect x="${x + 1}" y="${yOffset}" width="24" height="39" rx="4" fill="${isHighlighted ? "#fffbeb" : "#f8fafc"}" stroke="${isHighlighted ? "#d97706" : "#cbd5e1"}" stroke-width="0.9"/>
+              <text x="${x + 13}" y="${yOffset + 10}" text-anchor="middle" font-size="8" font-weight="bold" fill="#1e293b">${fdi}</text>
+              <g transform="translate(${x + 4}, ${yOffset + 12}) scale(0.45)">
+                <path d="M 6,6 A 19,19 0 0,1 34,6 L 27,13 A 9,9 0 0,0 13,13 Z" fill="${topCol}" stroke="#475569" stroke-width="1.5"/>
+                <path d="M 34,6 A 19,19 0 0,1 34,34 L 27,27 A 9,9 0 0,0 27,13 Z" fill="${rightCol}" stroke="#475569" stroke-width="1.5"/>
+                <path d="M 34,34 A 19,19 0 0,1 6,34 L 13,27 A 9,9 0 0,0 27,27 Z" fill="${botCol}" stroke="#475569" stroke-width="1.5"/>
+                <path d="M 6,34 A 19,19 0 0,1 6,6 L 13,13 A 9,9 0 0,0 13,27 Z" fill="${leftCol}" stroke="#475569" stroke-width="1.5"/>
+                <circle cx="20" cy="20" r="8.5" fill="${cenCol}" stroke="#475569" stroke-width="1.5"/>
+              </g>
+              ${statusBadge}
+            </g>
+          `;
+        }).join("");
+      }
+
+      return `
+        <svg viewBox="0 0 ${totalW} 96" class="w-full max-w-[680px] h-auto mx-auto block">
+          ${renderRow(upper, 4)}
+          <line x1="10" y1="48" x2="${totalW - 10}" y2="48" stroke="#94a3b8" stroke-dasharray="3,2" stroke-width="0.8"/>
+          ${renderRow(lower, 53)}
+        </svg>
+      `;
+    }
+
+    function populatePatientPdfPreview() {
+      const data = collectFormData();
+      const f = data.fields;
+      const cb = data.checkboxes;
+      const consentChecked = document.getElementById("consentCheckbox").checked;
+
+      const medList = (cb.medicalChecks || []).join(", ") || "None reported";
+      const allergyText = f.allergiesAndMedicalNotes || "NKDA";
+      const dentalHabitText = [...(cb.pastDentalChecks || []), ...(cb.habitChecks || [])].join(", ") || "None reported";
+      const extraOralText = [...(cb.extraOralChecks || []), f.vitalsNotes, f.extraOralNotes].filter(Boolean).join("; ") || "Within normal limits";
+      const softTissueText = [...(cb.softTissueChecks || []), f.softTissueNotes, f.occlusionNotes].filter(Boolean).join("; ") || "Normal";
+      const invText = [...(cb.investigationChecks || []), f.radiologyFindings, f.labFindings].filter(Boolean).join("; ") || "None";
+
+      const toothRowsHtml = toothEntries.length > 0
+        ? toothEntries.map((t) => `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-2 font-bold text-slate-900">#${escapeHtml(t.teeth)}</td>
+              <td class="py-1.5 px-2">${escapeHtml([t.exams.join(", "), t.surfaceSummary].filter(Boolean).join(" | ") || "—")}</td>
+              <td class="py-1.5 px-2 font-medium">${escapeHtml([t.diagnosis, t.provDiagnosis ? `(Prov: ${t.provDiagnosis})` : ""].filter(Boolean).join(" ") || "—")}</td>
+              <td class="py-1.5 px-2">${escapeHtml([t.treatment, t.treatmentNotes].filter(Boolean).join(" — ") || "—")}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" class="py-2 px-2 text-center text-slate-500 italic">No specific tooth chart entries recorded.</td></tr>`;
+
+      const container = document.getElementById("pdfPrintableArea");
+      container.innerHTML = `
+        <!-- Clinic Letterhead -->
+        <div class="flex items-start justify-between border-b-2 border-teal-700 pb-2.5 mb-3">
+          <div>
+            <div class="text-lg font-bold text-teal-800 tracking-tight">${escapeHtml(f.clinicName || "Dental Clinic & OPD")}</div>
+            <div class="text-[11px] text-slate-600">${escapeHtml(f.clinicContact)}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold text-slate-900">${escapeHtml(f.doctorName)}</div>
+            <div class="text-[10px] text-slate-600">Reg. No.: ${escapeHtml(f.regNo || "—")}</div>
+            <div class="text-[10px] font-semibold text-teal-700 mt-0.5">OPD No: ${escapeHtml(f.opdNo || "—")} | Date: ${escapeHtml(f.visitDate || "—")}</div>
+          </div>
+        </div>
+
+        <!-- Patient Demographics Banner -->
+        <div class="bg-slate-50 border border-slate-300 rounded-lg p-2.5 mb-3 grid grid-cols-3 gap-2">
+          <div><span class="font-bold text-slate-600">Patient Name:</span> <span class="font-semibold text-slate-900">${escapeHtml(f.patientName || "—")}</span></div>
+          <div><span class="font-bold text-slate-600">Age / Sex:</span> ${escapeHtml(f.age || "—")} Yrs / ${escapeHtml(f.sex || "—")}</div>
+          <div><span class="font-bold text-slate-600">Contact:</span> ${escapeHtml(f.phone || "—")}</div>
+          <div class="col-span-2"><span class="font-bold text-slate-600">Address:</span> ${escapeHtml(f.address || "—")}</div>
+          <div><span class="font-bold text-slate-600">Occupation:</span> ${escapeHtml(f.occupation || "—")}</div>
+        </div>
+
+        <!-- Chief Complaint & History Summary -->
+        <div class="space-y-2 mb-3">
+          <div class="border border-slate-200 rounded-lg p-2">
+            <div class="font-bold text-teal-800 uppercase text-[10px] tracking-wider mb-0.5">Chief Complaint (C/O) &amp; History of Present Illness</div>
+            <div><span class="font-semibold">C/O:</span> ${escapeHtml(f.chiefComplaint || "—")}</div>
+            <div class="text-slate-700 mt-0.5"><span class="font-semibold">HOPI:</span> ${escapeHtml([f.hopiOnset, f.hopiAggravating ? `Aggravated by: ${f.hopiAggravating}` : "", f.hopiRelieving ? `Relieved by: ${f.hopiRelieving}` : "", f.hopiDetails].filter(Boolean).join(" | ") || "—")}</div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="border border-slate-200 rounded-lg p-2">
+              <div class="font-bold text-teal-800 uppercase text-[10px] tracking-wider mb-0.5">Medical History &amp; Allergies</div>
+              <div><span class="font-semibold">Systemic:</span> ${escapeHtml(medList)}</div>
+              <div><span class="font-semibold">Medications:</span> ${escapeHtml(f.currentMedications || "None")}</div>
+              <div><span class="font-semibold">Allergies:</span> ${escapeHtml(allergyText)}</div>
+            </div>
+            <div class="border border-slate-200 rounded-lg p-2">
+              <div class="font-bold text-teal-800 uppercase text-[10px] tracking-wider mb-0.5">Dental, Habits &amp; Clinical Exam</div>
+              <div><span class="font-semibold">Dental/Habits:</span> ${escapeHtml(dentalHabitText)}</div>
+              <div><span class="font-semibold">Extra-Oral:</span> ${escapeHtml(extraOralText)}</div>
+              <div><span class="font-semibold">Intra-Oral Soft/Perio:</span> ${escapeHtml(softTissueText)}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Odontogram Snapshot -->
+        <div class="border border-slate-300 rounded-lg p-2 mb-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-teal-800 uppercase text-[10px] tracking-wider">Dental Chart (FDI Odontogram Snapshot)</span>
+            <span class="text-[9px] text-slate-500">Red: Caries | Blue: Restoration | Amber: Fracture/Wear | Green: Sealant</span>
+          </div>
+          ${buildCompactArchSnapshotSVG()}
+        </div>
+
+        <!-- Tooth Examination Summary Table -->
+        <div class="border border-slate-300 rounded-lg overflow-hidden mb-3">
+          <div class="bg-slate-100 px-2.5 py-1 font-bold text-slate-800 uppercase text-[10px] tracking-wider border-b border-slate-300">
+            Tooth-Wise Findings, Diagnosis &amp; Planned Treatment
+          </div>
+          <table class="w-full text-left border-collapse text-[10px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
+                <th class="py-1 px-2 w-14">Tooth</th>
+                <th class="py-1 px-2">Findings &amp; Surfaces</th>
+                <th class="py-1 px-2">Diagnosis</th>
+                <th class="py-1 px-2">Planned Treatment</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${toothRowsHtml}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Final Diagnosis, Treatment Plan & Rx -->
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div class="border border-slate-200 rounded-lg p-2">
+            <div class="font-bold text-teal-800 uppercase text-[10px] tracking-wider mb-0.5">Investigations &amp; Final Diagnosis</div>
+            <div><span class="font-semibold">Investigations:</span> ${escapeHtml(invText)}</div>
+            <div class="mt-0.5"><span class="font-semibold">Differential Dx:</span> ${escapeHtml(f.differentialDiagnosis || "—")}</div>
+            <div class="mt-0.5"><span class="font-semibold">Definitive Diagnosis:</span> <span class="font-bold text-slate-900">${escapeHtml(f.definitiveDiagnosis || "—")}</span></div>
+          </div>
+          <div class="border border-slate-200 rounded-lg p-2">
+            <div class="font-bold text-teal-800 uppercase text-[10px] tracking-wider mb-0.5">Phased Treatment Plan</div>
+            <div class="whitespace-pre-line">${escapeHtml(f.treatmentPlan || "—")}</div>
+          </div>
+        </div>
+
+        <!-- Prescription & Post-Op Advice Box -->
+        <div class="border-2 border-teal-700/40 bg-teal-50/30 rounded-lg p-2.5 mb-4">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-teal-900 uppercase text-[10px] tracking-wider">Rx / Medications &amp; Patient Instructions</span>
+            <span class="font-bold text-slate-800 text-[10px]">Next Follow-Up: ${escapeHtml(f.followUpDate || "As advised")}</span>
+          </div>
+          <div class="whitespace-pre-line text-slate-900">${escapeHtml(f.prescriptionAdvice || "Maintain oral hygiene; follow post-operative instructions as explained.")}</div>
+        </div>
+
+        <!-- Consent & Signatures Footer -->
+        <div class="pt-2 border-t border-slate-300 flex items-end justify-between text-[10px] text-slate-600">
+          <div class="max-w-md">
+            <div><span class="font-bold">Informed Consent:</span> ${consentChecked ? "Obtained — Diagnosis, treatment options, risks & estimated cost explained to patient." : "Recorded chairside."}</div>
+            <div class="mt-4">Patient / Guardian Signature: ___________________________</div>
+          </div>
+          <div class="text-right">
+            <div class="font-bold text-slate-900 mt-5">${escapeHtml(f.doctorName)}</div>
+            <div>Signature &amp; Clinic Stamp</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPatientPdfModal() {
+      populatePatientPdfPreview();
+      document.getElementById("pdfModal").classList.remove("hidden");
+    }
+
+    function downloadPatientPdf() {
+      const element = document.getElementById("pdfPrintableArea");
+      const patientName = (document.getElementById("patientName").value.trim() || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const visitDate = document.getElementById("visitDate").value || "OPD";
+      const filename = `Dental_OPD_Report_${patientName}_${visitDate}.pdf`;
+
+      if (typeof html2pdf !== "undefined") {
+        const opt = {
+          margin: [4, 4, 4, 4],
+          filename,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+        };
+        showBanner("Preparing patient PDF download...", "info");
+        html2pdf()
+          .set(opt)
+          .from(element)
+          .save()
+          .then(() => showBanner(`Downloaded ${filename}`, "success"))
+          .catch(() => {
+            showBanner("Opening browser print dialog to save as PDF...", "info");
+            window.print();
+          });
+      } else {
+        window.print();
+      }
+    }
+
+    // =========================================================================
+    // 6. COLLECT / APPLY FULL STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    function collectFormData() {
+      const fields = {};
+      FIELD_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        fields[id] = el ? el.value.trim() : "";
+      });
+
+      const checkboxes = {};
+      Object.keys(CHECKBOX_GROUPS).forEach((groupId) => {
+        checkboxes[groupId] = getCheckedInGroup(groupId);
+      });
+
+      return {
+        fields,
+        checkboxes,
+        consent: document.getElementById("consentCheckbox").checked,
+        dentitionMode,
+        toothChartState: JSON.parse(JSON.stringify(toothChartState)),
+        toothEntries: JSON.parse(JSON.stringify(toothEntries))
+      };
+    }
+
+    function applyFormData(data) {
+      if (!data) return;
+      const fields = data.fields || {};
+      const checkboxes = data.checkboxes || {};
+
+      FIELD_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && fields[id] !== undefined) {
+          el.value = fields[id];
+        }
+      });
+
+      Object.keys(CHECKBOX_GROUPS).forEach((groupId) => {
+        const selectedSet = new Set(checkboxes[groupId] || []);
+        document.querySelectorAll(`input[type="checkbox"][data-group="${groupId}"]`).forEach((cb) => {
+          cb.checked = selectedSet.has(cb.value);
+        });
+      });
+
+      document.getElementById("consentCheckbox").checked = Boolean(data.consent);
+      dentitionMode = data.dentitionMode || "permanent";
+      toothChartState = data.toothChartState || {};
+      toothEntries = data.toothEntries || [];
+      selectedTeeth.clear();
+      syncSelectedTeethInput();
+      updateDentitionButtonsUI();
+      renderOdontogram();
+      renderToothEntriesTable();
+    }
+
+    function saveClinicDefaults() {
+      const defaults = {
+        clinicName: document.getElementById("clinicName").value.trim(),
+        doctorName: document.getElementById("doctorName").value.trim(),
+        regNo: document.getElementById("regNo").value.trim(),
+        clinicContact: document.getElementById("clinicContact").value.trim()
+      };
+      try {
+        localStorage.setItem(CLINIC_STORAGE_KEY, JSON.stringify(defaults));
+        showBanner("Saved clinic header details as default.", "success");
+      } catch (e) {
+        showBanner("Could not save clinic defaults in this browser.", "error");
+      }
+    }
+
+    function loadClinicDefaults() {
+      try {
+        const raw = localStorage.getItem(CLINIC_STORAGE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (d.clinicName) document.getElementById("clinicName").value = d.clinicName;
+        if (d.doctorName) document.getElementById("doctorName").value = d.doctorName;
+        if (d.regNo) document.getElementById("regNo").value = d.regNo;
+        if (d.clinicContact) document.getElementById("clinicContact").value = d.clinicContact;
+      } catch (e) {
+        // Ignore storage read error
+      }
+    }
+
+    function loadSavedCasesFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeSavedCasesToStorage(cases) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
+        return true;
+      } catch (e) {
+        showBanner("Browser storage is full or unavailable.", "error");
+        return false;
+      }
+    }
+
+    function updateSavedCountBadge() {
+      const cases = loadSavedCasesFromStorage();
+      document.getElementById("savedCountBadge").textContent = String(cases.length);
+    }
+
+    function saveCurrentCaseLocally(silent = false) {
+      const formData = collectFormData();
+      const identifier = formData.fields.patientName || formData.fields.opdNo || formData.fields.chiefComplaint;
+      if (!identifier) {
+        if (!silent) showBanner("Enter at least a Patient Name, OPD No., or Chief Complaint to save.", "error");
+        return false;
+      }
+
+      const cases = loadSavedCasesFromStorage();
+      const now = new Date();
+      cases.unshift({
+        id: `case_${now.getTime()}`,
+        savedAtShort: now.toLocaleDateString(),
+        data: formData
+      });
+
+      if (writeSavedCasesToStorage(cases)) {
+        updateSavedCountBadge();
+        if (!silent) showBanner(`Saved case record for "${formData.fields.patientName || "Patient"}".`, "success");
+        return true;
+      }
+      return false;
+    }
+
+    function renderSavedCasesModalList() {
+      const listEl = document.getElementById("savedCasesList");
+      const cases = loadSavedCasesFromStorage();
+      updateSavedCountBadge();
+
+      if (cases.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 italic py-6 text-center">No saved patient cases yet.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      cases.forEach((rec) => {
+        const f = rec.data?.fields || {};
+        const name = f.patientName || "Unnamed Patient";
+        const opd = f.opdNo ? ` (${f.opdNo})` : "";
+        const date = f.visitDate || rec.savedAtShort || "";
+        const dx = f.definitiveDiagnosis || f.chiefComplaint || "No diagnosis noted";
+        const teethCount = (rec.data?.toothEntries || []).length;
+
+        const row = document.createElement("div");
+        row.className = "border border-slate-200 hover:border-teal-400 rounded-xl p-3 bg-slate-50/70 flex items-center justify-between gap-3";
+        row.innerHTML = `
+          <button type="button" class="text-left flex-1 cursor-pointer">
+            <div class="text-sm font-bold text-slate-900">${escapeHtml(name)}${escapeHtml(opd)}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(date)} &bull; ${teethCount} tooth entry(s)</div>
+            <div class="text-xs text-slate-700 mt-0.5 line-clamp-1">${escapeHtml(dx)}</div>
+          </button>
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">Delete</button>
+        `;
+
+        row.querySelectorAll("button")[0].addEventListener("click", () => {
+          applyFormData(rec.data);
+          document.getElementById("savedPatientsModal").classList.add("hidden");
+          showBanner(`Loaded record for ${name}.`, "info");
+        });
+
+        row.querySelectorAll("button")[1].addEventListener("click", () => {
+          const updated = loadSavedCasesFromStorage().filter((c) => c.id !== rec.id);
+          writeSavedCasesToStorage(updated);
+          renderSavedCasesModalList();
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function resetForNewPatient() {
+      const clinicKeep = {
+        clinicName: document.getElementById("clinicName").value,
+        doctorName: document.getElementById("doctorName").value,
+        regNo: document.getElementById("regNo").value,
+        clinicContact: document.getElementById("clinicContact").value
+      };
+
+      document.getElementById("caseHistoryForm").reset();
+      document.getElementById("opdNo").value = "";
+      document.getElementById("visitDate").value = "";
+      setDefaultDate();
+
+      document.getElementById("clinicName").value = clinicKeep.clinicName;
+      document.getElementById("doctorName").value = clinicKeep.doctorName;
+      document.getElementById("regNo").value = clinicKeep.regNo;
+      document.getElementById("clinicContact").value = clinicKeep.clinicContact;
+
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = false;
+      });
+
+      selectedTeeth.clear();
+      toothChartState = {};
+      toothEntries = [];
+      currentExamTags = [];
+      currentToothInvTags = [];
+      syncSelectedTeethInput();
+      refreshToothEntryTagsUI();
+      renderOdontogram();
+      renderToothEntriesTable();
+      showBanner("Cleared form for a new patient.", "info");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateDentitionButtonsUI() {
+      const permBtn = document.getElementById("btnDentitionPermanent");
+      const primBtn = document.getElementById("btnDentitionPrimary");
+      if (dentitionMode === "permanent") {
+        permBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer";
+        primBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+      } else {
+        primBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer";
+        permBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+      }
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadClinicDefaults();
+      setDefaultDate();
+      renderCheckboxes();
+      renderOdontogram();
+      renderToothEntriesTable();
+      updateSavedCountBadge();
+
+      // Dentition mode switch
+      document.getElementById("btnDentitionPermanent").addEventListener("click", () => {
+        dentitionMode = "permanent";
+        updateDentitionButtonsUI();
+        renderOdontogram();
+      });
+      document.getElementById("btnDentitionPrimary").addEventListener("click", () => {
+        dentitionMode = "primary";
+        updateDentitionButtonsUI();
+        renderOdontogram();
+      });
+
+      // Clear tooth selection
+      document.getElementById("btnClearToothSelection").addEventListener("click", () => {
+        selectedTeeth.clear();
+        syncSelectedTeethInput();
+        renderOdontogram();
+      });
+
+      // Sync manual typing in Selected Tooth input back to chart highlights
+      document.getElementById("selectedTeethInput").addEventListener("input", (e) => {
+        const items = e.target.value.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+        selectedTeeth = new Set(items);
+        renderOdontogram();
+      });
+
+      // Surface brush tool buttons
+      document.querySelectorAll(".surface-tool-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeSurfaceTool = btn.getAttribute("data-surface-tool");
+          document.querySelectorAll(".surface-tool-btn").forEach((b) => {
+            b.classList.remove("ring-2", "ring-rose-500", "ring-sky-500", "ring-amber-500", "ring-emerald-500", "ring-slate-500");
+          });
+          btn.classList.add("ring-2", "ring-slate-500");
+        });
+      });
+
+      // Whole-tooth status overlay buttons
+      document.querySelectorAll("[data-tooth-overlay]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyOverlayToSelectedTeeth(btn.getAttribute("data-tooth-overlay"));
+        });
+      });
+
+      // Tooth Exam & Investigation tag dropdowns
+      document.getElementById("examTagSelect").addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val && !currentExamTags.includes(val)) {
+          currentExamTags.push(val);
+          refreshToothEntryTagsUI();
+        }
+        e.target.value = "";
+      });
+
+      document.getElementById("toothInvSelect").addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val && !currentToothInvTags.includes(val)) {
+          currentToothInvTags.push(val);
+          refreshToothEntryTagsUI();
+        }
+        e.target.value = "";
+      });
+
+      document.getElementById("btnAddToothEntry").addEventListener("click", addToothClinicalEntry);
+
+      // Save & PDF buttons
+      document.getElementById("btnSaveClinicDefaults").addEventListener("click", saveClinicDefaults);
+      document.getElementById("btnSaveTop").addEventListener("click", () => saveCurrentCaseLocally(false));
+      document.getElementById("btnSaveBottom").addEventListener("click", () => saveCurrentCaseLocally(false));
+
+      document.getElementById("btnPreviewPdfTop").addEventListener("click", openPatientPdfModal);
+      document.getElementById("btnSubmitGeneratePdf").addEventListener("click", () => {
+        saveCurrentCaseLocally(true);
+        openPatientPdfModal();
+      });
+
+      document.getElementById("btnDownloadPdfNow").addEventListener("click", downloadPatientPdf);
+      document.getElementById("btnPrintPdfNow").addEventListener("click", () => window.print());
+      document.getElementById("btnClosePdfModal").addEventListener("click", () => {
+        document.getElementById("pdfModal").classList.add("hidden");
+      });
+
+      // Saved Patients Modal
+      document.getElementById("btnOpenSavedModal").addEventListener("click", () => {
+        renderSavedCasesModalList();
+        document.getElementById("savedPatientsModal").classList.remove("hidden");
+      });
+      document.getElementById("btnCloseSavedModal").addEventListener("click", () => {
+        document.getElementById("savedPatientsModal").classList.add("hidden");
+      });
+
+      document.getElementById("btnNewPatientTop").addEventListener("click", resetForNewPatient);
+      document.getElementById("btnDismissBanner").addEventListener("click", () => {
+        document.getElementById("statusBanner").classList.add("hidden");
+      });
+    });
+  </script>
+</body>
+</html>

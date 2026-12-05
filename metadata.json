@@ -1,0 +1,6 @@
+{
+  "name": "DentaScribe IDA",
+  "description": "IDA Dental OPD Case History, Handwritten Prescription OCR Scanner, Interactive FDI Odontogram, and Printable Patient Records.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
